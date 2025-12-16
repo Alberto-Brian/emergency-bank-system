@@ -1,0 +1,663 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Address {
+  id              String      @id @default(uuid())
+  id_user         String?     @unique
+  id_client       String?     @unique
+  city            String?    
+  complement      String?
+  country         String
+  neighborhood    String?
+  street_number   String?         
+  region_level_1  String
+  region_level_2  String
+  street          String?
+  zip_code        String?
+  location        Location?   @relation(fields: [id_location], references: [id])
+  id_location     String?     @unique 
+
+  status          Boolean     @default(true)
+  user            User?       @relation(fields: [id_user], references: [id])
+  // client          Client?     @relation(fields: [id_client], references: [id])
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
+  deleted_at      DateTime?
+  deleted_by      String      @default("")
+}
+
+model Location {
+  id              String @id @default(uuid())
+  latitude        Float
+  longitude       Float 
+  address         Address?
+  // created_by      String 
+  // id_pharmacy     String @unique
+
+  // pharmacy        Pharmacy    @relation("LocationPharmacy", fields: [id_pharmacy], references: [id])
+  // user            User        @relation(fields: [created_by], references: [id])
+
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
+  deleted_at      DateTime?
+  deleted_by      String      @default("")
+}
+
+model Session {
+  id         String   @id @default(uuid())
+  id_user   String
+  token      String   @unique
+  expires_at DateTime
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  
+  user User @relation(fields: [id_user], references: [id], onDelete: Cascade)
+  @@map("sessions")
+}
+
+model User {
+  id              String      @id @default(uuid())
+  email           String      @unique
+  username        String
+  password        String
+  gender          String?
+  phone           String?
+  address         String?
+  avatar          String?
+  birthdate       DateTime?
+  status          Boolean     @default(true)
+  typeAccount     String      @default("USER")// typeAccount     typeAccount @default(USER)
+  nationality     Nationality[]
+  social_media    Social_media[]
+  sessions        Session[]
+  extra_permissions Permission[]  @relation("ExtraPermissions")
+
+  // id_role         String
+  // role            Role       @relation(fields: [id_role], references: [id])
+
+  client          Client?
+  full_address    Address?
+
+
+  //CONFIGURAÇÕES 
+    audit_logs      AuditLog[]      // 1:N - Logs de auditoria do usuário
+    created_settings Settings[]     // 1:N - Configurações criadas pelo usuário
+  // updated_settings Settings[]     // 1:N - Configurações atualizadas pelo usuário
+
+    created_at      DateTime    @default(now())
+    updated_at      DateTime    @updatedAt
+    deleted_at      DateTime? 
+    deleted_by      String      @default("")
+
+    @@map("users")
+}
+
+model Client {
+  id              String      @id @default(uuid())
+  name        String
+  id_user         String      @unique
+  status          Boolean     @default(true)
+
+  user            User       @relation(fields: [id_user], references: [id], onDelete: Cascade)
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
+  deleted_at      DateTime? 
+  deleted_by      String      @default("")
+
+  @@map("clients")
+}
+
+
+model Department {
+  id          String      @id @default(uuid())
+  name        String
+  description String?
+  code        String      // Código único do departamento (ex: "TI", "RH", "VENDAS")
+  status      Boolean     @default(true)
+  roles       Role[]
+  created_at  DateTime    @default(now())
+  updated_at  DateTime    @updatedAt
+  deleted_at  DateTime?
+  deleted_by  String      @default("")
+
+  @@map("departments")
+}
+
+
+// Modelo Role (Cargo/Função)
+model Role {
+  id            String        @id @default(uuid())
+  name          String
+  icon          String?
+  description   String?
+  level         Int           @default(1)
+  id_department String?
+  status        Boolean       @default(true)
+  // users         User[]
+  permissions   Permission[]  @relation("RolePermissions")
+  department    Department?   @relation(fields: [id_department], references: [id], onDelete: SetNull)
+  created_at    DateTime      @default(now())
+  updated_at    DateTime      @updatedAt
+  deleted_at    DateTime?
+  deleted_by    String        @default("")
+
+  @@map("roles")
+}
+
+// Modelo Permission (Permissão)
+model Permission {
+  id          String           @id @default(uuid())
+  name        String
+  description String?
+  code        String           // Código único da permissão (ex: "sales.create", "reports.view")
+  category    String
+  status      Boolean          @default(true)
+  roles       Role[]           @relation("RolePermissions")
+  users       User[]           @relation("ExtraPermissions")
+  // id_company  String
+  // company     Company          @relation(fields: [id_company], references: [id])
+  created_at  DateTime         @default(now())
+  updated_at  DateTime         @updatedAt
+  deleted_at  DateTime?
+  deleted_by  String           @default("")
+
+  @@map("permissions")
+
+  // @@unique([id_company, name])
+  // @@unique([id_company, code])
+}
+
+
+model Product {
+  id            String   @id @default(uuid())
+  name          String
+  brand         String?
+  sku           String   @unique //String   @unique
+  description   String?  
+  // price         Decimal  @db.Decimal(10, 2) @default(100)
+  // old_price     Decimal? @db.Decimal(10, 2)
+  // min_count     Int      @default(20)
+  // max_count     Int      @default(100)
+  // unitOfMeasure UnitOfMeasure @default(UNITS)
+  form          String   @default("Comprimido")
+  requires_prescription Boolean @default(false)
+  // averageRating Float    @default(0.0)
+
+  status        Boolean  @default(true)
+  image         String
+
+  id_category       String
+
+  category          Category    @relation(fields: [id_category], references: [id])
+
+  more_images   MoreImages[]
+  stockEntries  StockItem[] 
+
+
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+  deleted_at    DateTime?
+  deleted_by    String   @default("")
+
+  // Informações farmacêuticas
+  warnings                   String?
+  @@map("products")
+}
+
+model StockItem {
+  id                         String   @id @default(uuid())
+  id_product                 String
+  quantity                   Int      // Quantidade total do lote
+  location                   String
+  expires_at                 DateTime 
+
+  image                      String?
+  status                     Boolean  @default(true) // Status geral do item (ativo/inativo)
+  created_at                 DateTime @default(now())
+  updated_at                 DateTime @updatedAt
+  deleted_at                 DateTime?
+  deleted_by                 String   @default("")
+  
+  // Informações farmacêuticas
+  generic_name               String?
+  health_registration_number String?
+  active_ingredient          String? 
+  dose                       String? 
+  origin                     String? 
+  
+  // Relacionamentos
+  product        Product           @relation(fields: [id_product], references: [id])
+  status_records StockItemStatus[]
+  status_history StockStatusHistory[]
+  
+  @@map("stock_items")
+  @@index([id_product])
+  @@index([expires_at])
+}
+
+model StockItemStatus {
+  id             String      @id @default(uuid())
+  id_stock_item  String
+  status         String      //StockStatus
+  quantity       Int
+  reason         String?     // Motivo da mudança de estado
+  reference_id   String?     // ID do pedido, devolução, etc.
+  notes          String? 
+  created_at     DateTime    @default(now())
+  created_by     String?     // ID do usuário que fez a alteração
+  
+  stock_item StockItem @relation(fields: [id_stock_item], references: [id], onDelete: Cascade)
+  // user       User?     @relation(fields: [created_by], references: [id])
+  
+  @@map("stock_item_statuses")
+  // @@unique([id_stock_item, status])
+  @@index([reference_id])
+  @@index([id_stock_item])
+  @@index([status])
+  @@index([created_at])
+}
+
+model StockStatusHistory {
+  id                String      @id @default(uuid())
+  id_stock_item     String
+  from_status       String      // String?
+  to_status         String      //StockStatus
+  quantity_affected Int
+  reason            String?
+  reference_id      String?
+  notes             String?
+  created_at        DateTime    @default(now())
+  created_by        String?
+  
+  stock_item StockItem @relation(fields: [id_stock_item], references: [id], onDelete: Cascade)
+  
+  @@map("stock_status_history")
+  @@index([id_stock_item])
+  @@index([created_at])
+}
+
+
+model MoreImages {
+  id              String @id @default(uuid())
+  id_product      String
+  id_pharmagest   String?
+  url_image       String?
+  product         Product    @relation(fields: [id_product], references: [id])
+  image           String? 
+
+  status                        Boolean     @default(true)
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
+  deleted_at      DateTime? 
+  deleted_by      String      @default("")
+
+  @@map("more_images")
+}
+
+model Nationality {
+  id              String      @id @default(uuid())
+  name            String      @unique
+  description     String?
+  user            User[]
+
+  status                        Boolean     @default(true)
+
+  @@map("nationalities")
+}
+
+model Social_media {
+  id              String       @id   @default(uuid())
+  name            String       @unique
+  description     String?
+  user            User[] 
+  // company         Company[]
+
+  status                        Boolean     @default(true)
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
+  deleted_at      DateTime? 
+  deleted_by      String      @default("")
+
+  @@map("social_medias")
+}
+
+
+model Category {
+  id              String   @id @default(uuid())
+  name            String
+  position        Int      @default(0)
+  description     String?
+  image           String?
+
+
+  // Relacionamentos de escopo:
+  id_company        String?   // Preenchido se for GLOBAL
+
+  // company         Company? @relation(fields: [id_company], references: [id])
+
+  // Relação com produtos
+  product         Product[]
+
+  // Hierarquia de categorias
+  id_parent       String?
+  parent          Category?  @relation("CategoryParent", fields: [id_parent], references: [id])
+  categories      Category[] @relation("CategoryParent")
+
+  status          Boolean    @default(true)
+  created_at      DateTime   @default(now())
+  updated_at      DateTime   @updatedAt
+  deleted_at      DateTime?
+  deleted_by      String     @default("")
+
+  @@map("categories")
+}
+
+//#region MODELOS DE CONFIGURAÇÕES    ================================================== 
+
+// Modelo principal de configurações
+model Settings {
+  id              String      @id @default(uuid())
+  
+  // Escopo da configuração
+  id_user     String?     // Para configurações específicas da farmácia
+  
+  // Configurações da empresa
+  default_currency     String      @default("AOA")   //Currency enum
+  session_timeout      Int         @default(60) // minutos
+  
+  // Política de senhas
+  password_policy      PasswordPolicy?
+  
+  // Configurações de backup
+  backup_settings      BackupSettings?
+  
+  // Configurações de logs e auditoria
+  audit_settings       AuditSettings?
+  
+  // Configurações de notificações
+  notification_settings NotificationSettings?
+  
+  // Configurações fiscais
+  tax_settings         TaxSettings?
+  
+  // Relacionamentos
+  user            User?   @relation(fields: [id_user], references: [id])
+  
+  status          Boolean     @default(true)
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
+  created_by      String
+  updated_by      String?
+
+  @@map("settings")
+}
+
+// Configurações de política de senhas
+model PasswordPolicy {
+  id                    String   @id @default(uuid())
+  id_settings           String   @unique
+  
+  min_length            Int      @default(8)
+  require_uppercase     Boolean  @default(true)
+  require_lowercase     Boolean  @default(true)
+  require_numbers       Boolean  @default(true)
+  require_special_chars Boolean  @default(true)
+  password_expiry_days  Int?     @default(90) // null = não expira
+  password_history      Int      @default(5)  // não reutilizar últimas X senhas
+  max_login_attempts    Int      @default(5)
+  lockout_duration      Int      @default(30) // minutos
+  
+  settings              Settings @relation(fields: [id_settings], references: [id], onDelete: Cascade)
+  
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+  
+  @@map("password_policies")
+}
+
+// Configurações de backup
+model BackupSettings {
+  id                    String   @id @default(uuid())
+  id_settings           String   @unique
+  
+  auto_backup_enabled   Boolean  @default(true)
+  backup_time           String   @default("02:00") // HH:MM formato 24h
+  backup_frequency      String   @default("DAILY") //BackupFrequency @default(DAILY)
+  retention_days        Int      @default(30)
+  backup_location       String?  // Path ou URL do local de backup
+  compress_backups      Boolean  @default(true)
+  encrypt_backups       Boolean  @default(true)
+  
+  // Tipos de backup
+  include_database      Boolean  @default(true)
+  include_files         Boolean  @default(true)
+  include_logs          Boolean  @default(false)
+  
+  settings              Settings @relation(fields: [id_settings], references: [id], onDelete: Cascade)
+  
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+  
+  @@map("backup_settings")
+}
+
+// Configurações de auditoria e logs
+model AuditSettings {
+  id                    String   @id @default(uuid())
+  id_settings           String   @unique
+  
+  // Retenção de logs
+  log_retention_days    Int      @default(365)
+  audit_retention_days  Int      @default(2555) // ~7 anos
+  
+  // Eventos auditados
+  audit_user_login      Boolean  @default(true)
+  audit_user_logout     Boolean  @default(true)
+  audit_data_changes    Boolean  @default(true)
+  audit_financial_trans Boolean  @default(true)
+  audit_report_access   Boolean  @default(true)
+  audit_system_config   Boolean  @default(true)
+  audit_product_changes Boolean  @default(true)
+  audit_order_changes   Boolean  @default(true)
+  audit_user_management Boolean  @default(true)
+  audit_backup_restore  Boolean  @default(true)
+  
+  // Configurações de log
+  log_level             String   @default("INFO") //LogLevel @default(INFO)
+  real_time_alerts      Boolean  @default(true)
+  
+  settings              Settings @relation(fields: [id_settings], references: [id], onDelete: Cascade)
+  
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+  
+  @@map("audit_settings")
+}
+
+// Configurações de notificações
+model NotificationSettings {
+  id                    String   @id @default(uuid())
+  id_settings           String   @unique
+  
+  // Email
+  email_enabled         Boolean  @default(true)
+  smtp_server           String?
+  smtp_port             Int?     @default(587)
+  smtp_username         String?
+  smtp_password         String?
+  smtp_use_ssl          Boolean  @default(true)
+  
+  // SMS
+  sms_enabled           Boolean  @default(false)
+  sms_provider          String?
+  sms_api_key           String?
+  
+  // Notificações do sistema
+  notify_low_stock      Boolean  @default(true)
+  notify_expired_products Boolean @default(true)
+  notify_new_orders     Boolean  @default(true)
+  notify_failed_payments Boolean @default(true)
+  notify_system_errors  Boolean  @default(true)
+  
+  // Limites para alertas
+  low_stock_threshold   Int      @default(10)
+  expiry_alert_days     Int      @default(30) // avisar X dias antes
+  
+  settings              Settings @relation(fields: [id_settings], references: [id], onDelete: Cascade)
+  
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+  
+  @@map("notification_settings")
+}
+
+// Configurações fiscais
+model TaxSettings {
+  id                    String   @id @default(uuid())
+  id_settings           String   @unique
+  
+  // IVA/Impostos
+  default_tax_rate      Decimal  @default(14.00) // 14% IVA Angola
+  tax_included_in_price Boolean  @default(true)
+  tax_number            String?  // NIF da empresa
+  
+  // Faturação
+  invoice_prefix        String   @default("FAC")
+  receipt_prefix        String   @default("REC")
+  auto_generate_invoice Boolean  @default(true)
+  
+  // Configurações por país
+  country_code          String   @default("AO") // Angola
+  fiscal_year_start     String   @default("01-01") // MM-DD
+  
+  settings              Settings @relation(fields: [id_settings], references: [id], onDelete: Cascade)
+  
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+  
+  @@map("tax_settings")
+}
+
+// Tabela para logs de auditoria
+model AuditLog {
+  id              String      @id @default(uuid())
+  
+  // Informações do evento
+  event_type       String      //AuditEventType
+  event_category  String      // Ex: "user_management", "financial", "system"
+  description     String
+  
+  // Contexto
+  id_user         String?     // Usuário que executou a ação
+  user_email      String?     // Email do usuário (desnormalizado)
+  ip_address      String?
+  user_agent      String?
+  
+  // Dados do evento
+  table_name      String?     // Tabela afetada
+  record_id       String?     // ID do registro afetado
+  old_values      String?  // JSON com valores antigos
+  new_values      String?  // JSON com valores novos
+  
+  // Relacionamentos
+  user            User?       @relation(fields: [id_user], references: [id])
+  
+  created_at      DateTime    @default(now())
+  
+  @@index([event_type])
+  @@index([created_at])
+  @@index([id_user])
+  @@index([table_name])
+  @@map("audit_logs")
+}
+
+// enum Currency {
+//   AOA  // Kwanza Angolano
+//   USD  // Dólar Americano
+//   EUR  // Euro
+//   BRL  // Real Brasileiro
+//   ZAR  // Rand Sul-Africano
+// }
+
+// enum BackupFrequency {
+//   DAILY
+//   WEEKLY
+//   MONTHLY
+// }
+
+// enum LogLevel {
+//   DEBUG
+//   INFO
+//   WARNING
+//   ERROR
+//   CRITICAL
+// }
+
+// enum AuditEventType {
+//   USER_LOGIN
+//   USER_LOGOUT
+//   USER_CREATED
+//   USER_UPDATED
+//   USER_DELETED
+//   PASSWORD_CHANGED
+//   PRODUCT_CREATED
+//   PRODUCT_UPDATED
+//   PRODUCT_DELETED
+
+//   STOCK_UPDATED
+//   BACKUP_CREATED
+//   BACKUP_RESTORED
+//   SYSTEM_CONFIG_CHANGED
+//   REPORT_ACCESSED
+//   DATA_EXPORTED
+//   PERMISSION_CHANGED
+//   PHARMACY_CREATED
+//   PHARMACY_UPDATED
+// }
+
+// //#endregion MODELOS DE CONFIGURAÇÕES  ==================================================
+// enum typeAccount {
+//   USER
+//   CLIENT
+//   EMPLOYEE
+// }
+
+
+//   enum RoleType {
+//     ADMIN
+//     CLIENT
+//     EMPLOYEE
+//     PROVIDER
+//   }
+
+
+// enum OrderPriority {
+//   HIGH
+//   MEDIUM
+//   LOW
+// }
+
+// // Enum de estados expandido
+// enum StockStatus {
+//   AVAILABLE    // Disponível para venda
+//   RESERVED     // Reservado para pedidos
+//   EXPIRED      // Expirado
+//   DAMAGED      // Danificado
+//   QUARANTINE   // Em quarentena (análise de qualidade)
+//   RECALLED     // Produto recolhido
+//   RETURNED     // Devolvido pelo cliente
+//   DISPOSED     // Descartado/eliminado
+//   TRANSFERRED  // Transferido para outro local
+//   SOLD         // Vendido
+// }
+
+
